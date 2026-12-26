@@ -8,7 +8,7 @@ sole standing watcher: it catches a strict superset of per-PR events — issue-t
 replies (maintainer invites), mentions, PR assigns, and threads you never added to
 any watchlist.
 
-Requires the `gh` CLI authenticated as your contribution account.
+Requires a `gh` CLI that supports `gh api --slurp`, authenticated as your contribution account.
 
 State (override with env vars):
   BURN_USAGE_STATE_DIR   base dir for state         (default: ~/.burn-usage)
@@ -68,7 +68,7 @@ def save_cursor(cursor: dict) -> None:
 def fetch() -> list:
     try:
         proc = subprocess.run(
-            ["gh", "api", "notifications?all=true&per_page=50"],
+            ["gh", "api", "notifications?all=true&per_page=50", "--paginate", "--slurp"],
             capture_output=True, text=True, timeout=60,
         )
     except subprocess.TimeoutExpired:
@@ -81,7 +81,7 @@ def fetch() -> list:
         print(f"WARN gh api failed: {proc.stderr.strip()[:200]}", file=sys.stderr)
         return []
     try:
-        return json.loads(proc.stdout)
+        return [thread for page in json.loads(proc.stdout) for thread in page]
     except json.JSONDecodeError as exc:
         print(f"WARN notification fetch returned invalid JSON: {exc}", file=sys.stderr)
         return []
