@@ -48,6 +48,23 @@ The changes that get declined most, in order:
 | Weakening disclosure or the ethics block — the commit trailer + PR footer surfaces, the bounty stand-down, and the no-argue-with-anti-AI-policies rule stay. |
 | War-story edits that identify third-party maintainers unflatteringly — incidents stay neutral or generic. |
 
+## Running the tests
+
+From the repository root, use Python 3.11+ with UTF-8 mode for the scout report:
+
+```bash
+python -X utf8 -m unittest discover -s tests -v
+```
+
+The standard-library suite uses temporary state and fake credentials. GitHub
+CLI commands and provider requests are mocked. No login, network access or
+third-party packages are needed to run the tests.
+
+Pushes and pull requests run the suite on Linux, macOS and Windows. CodeQL
+checks Python and GitHub Actions. The scripts have no third-party Python
+dependencies, so the weekly dependency audit checks the workflow actions
+against GitHub advisories with zizmor. It can also be dispatched manually.
+
 ## Getting the scripts running
 
 Python 3.11+ and an authenticated `gh` CLI are the only requirements; the
