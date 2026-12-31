@@ -28,6 +28,7 @@ import os
 import subprocess
 import sys
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 STATE_DIR = Path(os.environ.get("BURN_USAGE_STATE_DIR",
@@ -65,10 +66,20 @@ def save_cursor(cursor: dict) -> None:
     tmp.replace(CURSOR_FILE)
 
 
-def fetch() -> list:
+def fetch(cursor: dict | None = None) -> list:
+    """Every thread that moved since the newest one seen; the newest page alone on a cold start.
+
+    An inbox holds thousands of read threads, and reading them all takes longer than the timeout. Ten minutes of
+    overlap catch a thread that GitHub lists late; the cursor drops what was seen before.
+    """
+    query, pages = "notifications?all=true&per_page=50", []
+    if cursor:
+        newest = datetime.fromisoformat(max(cursor.values()))
+        query += f"&since={newest - timedelta(minutes=10):%Y-%m-%dT%H:%M:%SZ}"
+        pages = ["--paginate", "--slurp"]
     try:
         proc = subprocess.run(
-            ["gh", "api", "notifications?all=true&per_page=50", "--paginate", "--slurp"],
+            ["gh", "api", query, *pages],
             capture_output=True, text=True, timeout=60,
         )
     except subprocess.TimeoutExpired:
@@ -81,7 +92,8 @@ def fetch() -> list:
         print(f"WARN gh api failed: {proc.stderr.strip()[:200]}", file=sys.stderr)
         return []
     try:
-        return [thread for page in json.loads(proc.stdout) for thread in page]
+        found = json.loads(proc.stdout)
+        return [thread for page in found for thread in page] if pages else found
     except json.JSONDecodeError as exc:
         print(f"WARN notification fetch returned invalid JSON: {exc}", file=sys.stderr)
         return []
@@ -96,7 +108,7 @@ def main() -> None:
     cursor = load_cursor()
     first_pass = not cursor  # cold start: seed silently, don't replay history
     while True:
-        threads = fetch()
+        threads = fetch(cursor)
         mutes = load_mutes()
         dirty = False
         for t in threads:

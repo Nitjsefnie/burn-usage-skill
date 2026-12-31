@@ -57,6 +57,15 @@ class NotificationTests(ScriptCase):
         self.assertEqual(command[:2], ["gh", "api"])
         self.assertIn("all=true", " ".join(command))
 
+    def test_a_warm_watcher_asks_only_for_what_moved_since_its_newest_thread(self):
+        watch = self.load("notif-watch")
+        self.run_cmd.side_effect = [result([], [[thread(3, 9)], [thread(4, 9)]])]
+        found = watch.fetch({"1": "2025-01-02T00:00:00Z", "2": "2025-01-08T00:05:00Z"})
+        self.assertEqual([t["id"] for t in found], ["3", "4"])
+        command = self.run_cmd.call_args.args[0]
+        self.assertIn("&since=2025-01-07T23:55:00Z", command[2])
+        self.assertIn("--paginate", command)
+
     def test_fetch_errors_warn_without_events(self):
         watch = self.load("notif-watch")
         for failure in (subprocess.TimeoutExpired("gh", 60), OSError("missing"),
