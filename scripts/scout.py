@@ -65,6 +65,11 @@ def jq(args):
     return json.loads(out) if out else None
 
 
+def login(pr: dict) -> str:
+    """GitHub sends no author for a deleted account and shows it as `ghost`."""
+    return (pr["author"] or {}).get("login", "ghost")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=3)
@@ -107,8 +112,8 @@ def main():
         prs = jq(["gh", "pr", "list", "-R", nwo, "--state", "open",
                   "--limit", "50", "--json", "createdAt,author"]) or []
         ext_stale = sum(1 for p in prs
-                        if p["author"]["login"].lower() != owner
-                        and not p["author"]["login"].endswith("[bot]")
+                        if login(p).lower() != owner
+                        and not login(p).endswith("[bot]")
                         and p["createdAt"] < (since - dt.timedelta(days=11)).isoformat())
         if ext_stale >= 3:
             print(f"  skip {nwo}: {ext_stale} stale external PRs (red flag)",

@@ -30,7 +30,7 @@ class DiscoveryTests(ScriptCase):
             if cmd[1] == "pr":
                 if repo == "stale/repo":
                     return result(cmd, [stale] * 3)
-                return result(cmd, [stale, stale, dict(stale, author={"login": "ci[bot]"}),
+                return result(cmd, [stale, dict(stale, author=None), dict(stale, author={"login": "ci[bot]"}),
                                     dict(stale, author={"login": repo.split("/")[0]})])
             self.assertEqual(cmd[1], "issue")
             self.assertNotIn(repo, ["quiet/repo", "stale/repo"])
